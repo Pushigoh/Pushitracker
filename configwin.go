@@ -50,9 +50,10 @@ func newDarkTheme() *material.Theme {
 
 // Selection is what the setup window hands to the tracker.
 type Selection struct {
-	Game     *Game
-	CharDir  string // the chosen character's folder
-	Settings *Settings
+	Game      *Game
+	CharDir   string // the chosen character's folder
+	Character string // its name, which finds the game's own images for it
+	Settings  *Settings
 }
 
 type pickKind int
@@ -135,6 +136,7 @@ func runConfigWindow(th *material.Theme, s *Settings) *Selection {
 			sel := &Selection{Game: c.game, Settings: c.settings}
 			if c.settings.Character != "" {
 				sel.CharDir = filepath.Join(c.settings.CharsDir, c.settings.Character)
+				sel.Character = characterLabel(c.settings.CharsDir, c.settings.Character)
 			}
 			return sel
 		case app.FrameEvent:
@@ -348,20 +350,11 @@ func (c *configWindow) layout(gtx layout.Context) layout.Dimensions {
 	charStatus := "No character (optional)"
 	if s.Character != "" {
 		charStatus = fmt.Sprintf("%s: %d images", characterLabel(s.CharsDir, s.Character), c.charGifs)
-		dir := filepath.Join(s.CharsDir, s.Character)
-		for _, f := range []string{idleName, rewardName} {
-			if characterImage(dir, f) == "" {
-				charStatus += ", no " + f + " image"
-			}
-		}
 	}
 	gameStatus := "Pick a game"
 	if c.game != nil {
 		if n := c.game.IconCount(); n > 0 {
 			gameStatus = fmt.Sprintf("%s: %d rows, %d icons, icon size %d px", strings.ToUpper(c.game.Name), len(c.game.Rows), n, c.gameIcon)
-			if !isDir(c.game.GifsDir) {
-				gameStatus += " (no gifs folder)"
-			}
 		} else {
 			gameStatus = strings.ToUpper(c.game.Name) + ": no icons, "
 			switch n := len(c.game.Overlays); n {
@@ -452,8 +445,6 @@ func (c *configWindow) micStatus() string {
 		return ""
 	case c.micMissing:
 		return "This microphone isn't plugged in or is turned off"
-	case s.Character != "" && characterImage(filepath.Join(s.CharsDir, s.Character), talkName) == "":
-		return "This character has no talk image"
 	}
 	return ""
 }

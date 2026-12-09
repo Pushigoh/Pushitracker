@@ -13,3 +13,4 @@ Thumbs.db
 /games/
 /settings/
 *_test.go
+/settings.json

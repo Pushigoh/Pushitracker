@@ -79,9 +79,10 @@ type Stage struct {
 
 // Folders inside each game.
 const (
-	iconsFolder    = "icons"
-	gifsFolder     = "gifs"
-	overlaysFolder = "overlays"
+	iconsFolder      = "icons"
+	gifsFolder       = "gifs"
+	overlaysFolder   = "overlays"
+	charactersFolder = "characters" // the game's own character images
 )
 
 var stageName = regexp.MustCompile(`^(.+)-(\d+)$`)
@@ -133,10 +134,10 @@ func LoadGame(gamesDir, name string) (*Game, error) {
 	return g, nil
 }
 
-// MakeGameFolders creates whichever of a game's icons, gifs, overlays and
-// settings folders it doesn't have yet.
+// MakeGameFolders creates whichever of a game's icons, gifs, overlays,
+// characters and settings folders it doesn't have yet.
 func MakeGameFolders(dir string) error {
-	for _, f := range []string{iconsFolder, gifsFolder, overlaysFolder, settingsFolder} {
+	for _, f := range []string{iconsFolder, gifsFolder, overlaysFolder, charactersFolder, settingsFolder} {
 		if err := os.MkdirAll(filepath.Join(dir, f), 0o755); err != nil {
 			return err
 		}
@@ -240,16 +241,19 @@ func characterImage(dir, name string) string {
 	return ""
 }
 
-// gameCharDir returns the character's folder of images for one game (named
-// like the game's folder, in any case), or "" if it has none.
-func gameCharDir(charDir, game string) string {
-	if charDir == "" {
+// gameCharDir returns a game's own images for a character, in
+// <game>/characters/<character> (named like the character's folder, in any
+// case), or "" if it has none. They are looked for before the character's
+// own images.
+func gameCharDir(gameDir, character string) string {
+	if gameDir == "" || character == "" {
 		return ""
 	}
-	entries, _ := os.ReadDir(charDir)
+	dir := filepath.Join(gameDir, charactersFolder)
+	entries, _ := os.ReadDir(dir)
 	for _, e := range entries {
-		if e.IsDir() && strings.EqualFold(e.Name(), game) {
-			return filepath.Join(charDir, e.Name())
+		if e.IsDir() && strings.EqualFold(e.Name(), character) {
+			return filepath.Join(dir, e.Name())
 		}
 	}
 	return ""
@@ -260,8 +264,8 @@ func gameCharDir(charDir, game string) string {
 const thisFolder = "."
 
 // ListCharacters returns the character folders in the characters folder. If
-// it has an idle image itself (its subfolders then being per-game images),
-// or images and no subfolders, it is itself the one character.
+// it has an idle image itself (any subfolders are then ignored), or images
+// and no subfolders, it is itself the one character.
 func ListCharacters(charsDir string) ([]string, error) {
 	if charsDir == "" {
 		return nil, fmt.Errorf("no characters folder selected")
