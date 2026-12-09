@@ -196,7 +196,7 @@ func (c *sizeControl) clamp(n int) int { return min(max(n, c.min), c.max) }
 type Tracker struct {
 	game     *Game
 	charDir  string
-	gameDir  string // the character's images for this game ("" if none)
+	gameDir  string // the game's own images for the character ("" if none)
 	settings *Settings
 	gs       *GameSettings // this game's sizes, always-on-top and positions
 	cache    *AnimCache
@@ -409,10 +409,21 @@ func NewTracker(sel *Selection) *Tracker {
 	t.tracks = make([]image.Rectangle, len(t.controls))
 
 	t.started = time.Now()
-	t.charPath, t.charStart = characterImage(t.charDir, idleName), t.started
-	t.talkPath = characterImage(t.charDir, talkName)
-	t.gameDir = gameCharDir(t.charDir, t.game.Name)
+	if t.charDir != "" {
+		t.gameDir = gameCharDir(t.game.Dir, sel.Character)
+	}
+	t.charPath, t.charStart = t.charImage(idleName), t.started
+	t.talkPath = t.charImage(talkName)
 	return t
+}
+
+// charImage is the character image called name: the game's own, or else the
+// character's.
+func (t *Tracker) charImage(name string) string {
+	if p := characterImage(t.gameDir, name); p != "" {
+		return p
+	}
+	return characterImage(t.charDir, name)
 }
 
 // talkGate decides when the character is talking: from the moment the level
@@ -884,7 +895,7 @@ func (t *Tracker) tick(now time.Time) {
 	if !t.resetAt.IsZero() && !now.Before(t.resetAt) {
 		t.resetAt = time.Time{}
 		// Back to idle on its own cycle, which talk shares.
-		t.charPath, t.charTalk, t.charStart = characterImage(t.charDir, idleName), "", t.started
+		t.charPath, t.charTalk, t.charStart = t.charImage(idleName), "", t.started
 		t.itemPath, t.nextItem = "", ""
 	}
 	if t.nextItem != "" && !now.Before(t.nextItemAt) {
