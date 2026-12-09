@@ -8,6 +8,8 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
+	"sort"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -81,11 +83,14 @@ type configWindow struct {
 	chars    []*choice
 	charsErr error
 	charGifs int
-	games    []*choice
-	gamesErr error
-	game     *Game
-	gameErr  error
-	gameIcon int // the selected game's saved icon size
+	// The characters with a folder in the main characters folder; the rest
+	// are only in the chosen game's characters folder.
+	mainChars []string
+	games     []*choice
+	gamesErr  error
+	game      *Game
+	gameErr   error
+	gameIcon  int // the selected game's saved icon size
 
 	browsing bool
 	picked   chan pick
@@ -133,12 +138,7 @@ func runConfigWindow(th *material.Theme, s *Settings) *Selection {
 			if !started {
 				return nil
 			}
-			sel := &Selection{Game: c.game, Settings: c.settings}
-			if c.settings.Character != "" {
-				sel.CharDir = filepath.Join(c.settings.CharsDir, c.settings.Character)
-				sel.Character = characterLabel(c.settings.CharsDir, c.settings.Character)
-			}
-			return sel
+			return c.selection()
 		case app.FrameEvent:
 			gtx := app.NewContext(&ops, e)
 			if c.update(gtx, w) {
@@ -152,11 +152,44 @@ func runConfigWindow(th *material.Theme, s *Settings) *Selection {
 	}
 }
 
+// selection is what Start hands to the tracker. A character only in the
+// game's characters folder has no folder of its own (CharDir is "").
+func (c *configWindow) selection() *Selection {
+	sel := &Selection{Game: c.game, Settings: c.settings}
+	if ch := c.settings.Character; ch != "" {
+		if slices.Contains(c.mainChars, ch) {
+			sel.CharDir = filepath.Join(c.settings.CharsDir, ch)
+		}
+		sel.Character = characterLabel(c.settings.CharsDir, ch)
+	}
+	return sel
+}
+
 func (c *configWindow) rescan() {
 	s := c.settings
 
-	names, err := ListCharacters(s.CharsDir)
-	c.chars, c.charsErr = reuseChoices(c.chars, names, func(n string) string { return characterLabel(s.CharsDir, n) }), err
+	// The game first, since its own characters folder adds characters.
+	names, err := ListGames(s.GamesDir)
+	c.games, c.gamesErr = reuseChoices(c.games, names, strings.ToUpper), err
+	c.game, c.gameErr = nil, nil
+	if c.hasChoice(c.games, s.Game) {
+		c.game, c.gameErr = LoadGame(s.GamesDir, s.Game)
+		gs := s.LoadGameSettings(s.Game)
+		c.gameIcon, c.micOpenDb, c.micCloseDb = gs.IconSize, gs.TalkOpenDb, min(gs.TalkCloseDb, gs.TalkOpenDb)
+	}
+
+	label := func(n string) string { return characterLabel(s.CharsDir, n) }
+	c.mainChars, err = ListCharacters(s.CharsDir)
+	names = slices.Clone(c.mainChars)
+	if c.game != nil {
+		for _, n := range ListGameCharacters(c.game.Dir) {
+			if !slices.ContainsFunc(names, func(m string) bool { return strings.EqualFold(label(m), n) }) {
+				names = append(names, n)
+			}
+		}
+	}
+	sort.SliceStable(names, func(i, j int) bool { return natLess(label(names[i]), label(names[j])) })
+	c.chars, c.charsErr = reuseChoices(c.chars, names, label), err
 	if !c.hasChoice(c.chars, s.Character) {
 		s.Character = ""
 		// The only character is picked for you, unless you just chose none.
@@ -166,18 +199,13 @@ func (c *configWindow) rescan() {
 	}
 	c.charGifs = 0
 	if s.Character != "" {
-		c.charGifs = countCharImages(filepath.Join(s.CharsDir, s.Character))
+		if slices.Contains(c.mainChars, s.Character) {
+			c.charGifs = countCharImages(filepath.Join(s.CharsDir, s.Character))
+		}
+		if c.game != nil {
+			c.charGifs += countCharImages(gameCharDir(c.game.Dir, label(s.Character)))
+		}
 	}
-
-	names, err = ListGames(s.GamesDir)
-	c.games, c.gamesErr = reuseChoices(c.games, names, strings.ToUpper), err
-	c.game, c.gameErr = nil, nil
-	if c.hasChoice(c.games, s.Game) {
-		c.game, c.gameErr = LoadGame(s.GamesDir, s.Game)
-		gs := s.LoadGameSettings(s.Game)
-		c.gameIcon, c.micOpenDb, c.micCloseDb = gs.IconSize, gs.TalkOpenDb, min(gs.TalkCloseDb, gs.TalkOpenDb)
-	}
-
 }
 
 // reuseChoices builds buttons for names, keeping existing buttons (and so

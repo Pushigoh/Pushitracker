@@ -263,12 +263,13 @@ func gameCharDir(gameDir, character string) string {
 // directly instead of a folder per character.
 const thisFolder = "."
 
-// ListCharacters returns the character folders in the characters folder. If
-// it has an idle image itself (any subfolders are then ignored), or images
+// ListCharacters returns the character folders in the main characters
+// folder, which is optional: none, or an empty one, just has no characters.
+// If it has an idle image itself (any subfolders are then ignored), or images
 // and no subfolders, it is itself the one character.
 func ListCharacters(charsDir string) ([]string, error) {
 	if charsDir == "" {
-		return nil, fmt.Errorf("no characters folder selected")
+		return nil, nil
 	}
 	chars, err := subdirs(charsDir)
 	if err != nil {
@@ -277,10 +278,18 @@ func ListCharacters(charsDir string) ([]string, error) {
 	if characterImage(charsDir, idleName) != "" || len(chars) == 0 && countCharImages(charsDir) > 0 {
 		chars = []string{thisFolder}
 	}
-	if len(chars) == 0 {
-		return nil, fmt.Errorf("no character folders in %s", charsDir)
-	}
 	return chars, nil
+}
+
+// ListGameCharacters returns the character folders in a game's own
+// characters folder. A character can be there alone, with no folder in the
+// main characters folder.
+func ListGameCharacters(gameDir string) []string {
+	if gameDir == "" {
+		return nil
+	}
+	chars, _ := subdirs(filepath.Join(gameDir, charactersFolder))
+	return chars
 }
 
 func characterLabel(charsDir, name string) string {

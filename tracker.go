@@ -409,7 +409,7 @@ func NewTracker(sel *Selection) *Tracker {
 	t.tracks = make([]image.Rectangle, len(t.controls))
 
 	t.started = time.Now()
-	if t.charDir != "" {
+	if sel.Character != "" {
 		t.gameDir = gameCharDir(t.game.Dir, sel.Character)
 	}
 	t.charPath, t.charStart = t.charImage(idleName), t.started
