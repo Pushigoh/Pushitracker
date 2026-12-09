@@ -22,8 +22,8 @@ Put these next to `pushitracker.exe`:
 ```
 pushitracker.exe
 settings.json       made on first run: the microphone, and folders picked with Browse
-characters/
-  <character>/      optional; each image can be a .gif, .png or .jpg
+characters/         optional: characters shared by every game
+  <character>/      each image can be a .gif, .png or .jpg
     idle.gif        shown at rest
     reward.gif      shown when an icon is clicked
     <n>.gif         shown instead of reward.gif for icon <n> (optional)
@@ -42,14 +42,14 @@ games/
       <n>.png, <n>-1.png, <n>-2.png   named like an icon's stages: shown while the icon is on that stage
       <n>-0.png     shown while icon <n> isn't collected; without it, its first stage shows in grey
     characters/
-      <character>/  named like the character's folder: any of its images, used in this game instead
+      <character>/  this game's images for a character, laid out like the main characters folder
     settings/
       settings.json the game's character, sizes and positions
 ```
 
 Each game's settings are saved in its own folder. A `settings.json` next to `pushitracker.exe` keeps the microphone, and any characters or games folder you picked with Browse in setup instead of the ones next to the exe. Starting a game creates whichever of its `icons`, `gifs`, `overlays`, `characters` and `settings` folders are missing. Setup opens on the game you played last, with the character you used for it.
 
-Each character image is looked for in the game's `characters/<character>/` first, then in the main `characters/<character>/`. A click on icon `<n>` shows the first of the game's `<n>`, the main `<n>`, the game's `reward` and the main `reward`.
+Setup lists the characters in the main `characters` folder and in the chosen game's `characters` folder; a character can be in just one of them. Each character image is looked for in the game's `characters/<character>/` first, then in the main `characters/<character>/` (named the same, in any case). A click on icon `<n>` shows the first of the game's `<n>`, the main `<n>`, the game's `reward` and the main `reward`.
 
 Icons can have any name; the same name finds the icon's gif, the character's image and the icon's overlays. Icons, rows and overlays are sorted alphabetically, ignoring case, with numbers in order (2 before 10).
 
